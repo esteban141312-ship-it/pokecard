@@ -1,29 +1,22 @@
 <script setup>
-import { ref,computed, onBeforeUnmount } from 'vue'
-import { onMounted} from 'vue'
-import { getdebilidades, getpokemon} from './api/pokeapi.js'
+import { ref, computed, onMounted } from 'vue'
+import { getdebilidades, getpokemon } from './api/pokeapi.js'
 
-const pokemon = ref()
+// onMounted(async () => {
+//     pokemon.value = await getpokemon()
 
-const loading = ref(true)
-const tipos = ref([])
-const debilidades = ref ([])
+//     tipos.value = pokemon.value.types.map(tipo => tipo.type.name)
 
-onMounted(async () => {
-    pokemon.value = await getpokemon()
+//     const urlTipo = pokemon.value.types[0].type.url
 
-    tipos.value = pokemon.value.types.map(tipo => tipo.type.name)
+//     const deb = await getdebilidades(urlTipo)
 
-    const urlTipo = pokemon.value.types[0].type.url
+//     debilidades.value = deb.damage_relations.double_damage_from.map(
+//         tipo => tipo.name
+//     )
 
-    const deb = await getdebilidades(urlTipo)
-
-    debilidades.value = deb.damage_relations.double_damage_from.map(
-        tipo => tipo.name
-    )
-
-    loading.value = false
-})
+//     loading.value = false
+// })
 
 
 // onMounted( async ()=> {
@@ -74,64 +67,163 @@ const emojis = {
     fairy: '🧚'
 }
 
+
+
+
+//Estado 
+const pokemon = ref()
+const loading = ref(true)
+const tipos = ref([])
+const debilidades = ref([])
+
+const combatienteA = ref(null)
+const combatienteB = ref(null)
+const busqueda = ref('')
+
+//Carga centralizada (usar pokeapi.js)
+async function cargarPokemon(idOrName) {
+  loading.value = true
+  try {
+    let data
+    if (idOrName === undefined) {
+      data = await getpokemon()// aleatorio 
+    } else {
+      const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${idOrName.toString().toLowerCase()}`)
+      if (!res.ok) throw new Error('No encontrado')
+      data = await res.json()
+    }
+
+    pokemon.value = data
+    tipos.value = data.types.map(t => t.type.name)
+    const urlTipo = data.types[0].type.url
+    const deb = await getdebilidades(urlTipo)   // tu módulo
+    debilidades.value = deb.damage_relations.double_damage_from.map(t => t.name)
+  } catch (e) {
+    alert('Pokémon no encontrado')
+    await cargarPokemon()   // fallback aleatorio
+  } finally {
+    loading.value = false
+  }
+}
+
+// Inicial
+onMounted(() => cargarPokemon())
+
+// --- Botones header ---
+function pokemonAleatorio() { cargarPokemon() }
+function buscarPorInput() { if (busqueda.value.trim()) cargarPokemon(busqueda.value.trim()) }
+
+// --- Combate ---
+function crearCombatiente() {
+  const p = pokemon.value
+  return {
+    id: p.id,
+    name: p.name,
+    sprite: p.sprites.other.home.front_default,
+    types: p.types.map(t => t.type.name),
+    stats: p.stats.reduce((acc, s) => (acc[s.stat.name] = s.base_stat, acc), {}),
+    hpBase: p.stats.find(s => s.stat.name === 'hp').base_stat,
+    hpActual: p.stats.find(s => s.stat.name === 'hp').base_stat
+  }
+}
+function asignarA() { combatienteA.value = crearCombatiente() }
+function asignarB() { combatienteB.value = crearCombatiente() }
+function limpiar(slot) { slot === 'A' ? combatienteA.value = null : combatienteB.value = null }
+
+const listosParaBatalla = computed(() => combatienteA.value && combatienteB.value)
+function iniciarBatalla() {
+  console.log('Combatiente A:', combatienteA.value)
+  console.log('Combatiente B:', combatienteB.value)
+  // router.push({ name: 'batalla', params: { a: combatienteA.value, b: combatienteB.value } })
+}
+
+
+
+
 </script>
-
 <template>
- <main v-if="loading" class="cargando">Cargando datos del Pokémon...</main>
+  <main v-if="loading" class="cargando">Cargando datos del Pokémon...</main>
 
- <main v-else class="pagina-pokemon">
-  <header class="encabezado">
-   <p>POKÉDEX</p>
-   <button class="boton-cambiar" type="button" onclick="window.location.reload()">
-    Cambiar Pokémon
-   </button>
-  </header>
+  <main v-else class="pagina-pokemon">
+    <header class="encabezado">
+      <p>POKÉDEX</p>
+      <div class="buscador">
+        <input v-model="busqueda" @keyup.enter="buscarPorInput" placeholder="Nombre o #ID (ej. pikachu / 25)" />
+        <button @click="buscarPorInput"> Buscar</button>
+        <button @click="pokemonAleatorio" class="btn-aleatorio"> Aleatorio</button>
+      </div>
+    </header>
 
-  <section class="contenedor-todo">
-   <article class="contenedor-pokemon"
-      :style="{background: pokemon.types.length === 2? `linear-gradient(135deg, ${colores[pokemon.types[0].type.name]} 0%, ${colores[pokemon.types[0].type.name]} 50%, ${colores[pokemon.types[1].type.name]} 50%, ${colores[pokemon.types[1].type.name]} 100%)`
-      : colores[pokemon.types[0].type.name]
-  }">
-    <h1>{{ pokemon?.name }}</h1>
-    <img :src="pokemon?.sprites?.other?.home?.front_default" :alt="pokemon?.name" />
-    <div class="medidas">
-     <p>Altura: {{ pokemon.height / 10 }} m</p>
-     <p>Peso: {{ pokemon.weight / 10 }} kg</p>
-    </div>
-   </article>
+    <section class="contenedor-todo">
+      <article class="contenedor-pokemon"
+        :style="{ background: pokemon.types.length === 2
+          ? `linear-gradient(135deg, ${colores[pokemon.types[0].type.name]} 0%, ${colores[pokemon.types[0].type.name]} 50%, ${colores[pokemon.types[1].type.name]} 50%, ${colores[pokemon.types[1].type.name]} 100%)`
+          : colores[pokemon.types[0].type.name]
+        }">
+        <h1>{{ pokemon?.name }}</h1>
+        <img :src="pokemon?.sprites?.other?.home?.front_default" :alt="pokemon?.name" />
+        <div class="medidas">
+          <p>Altura: {{ pokemon.height / 10 }} m</p>
+          <p>Peso: {{ pokemon.weight / 10 }} kg</p>
+        </div>
+      </article>
 
-   <section class="informacion">
-    <p class="numero"># {{ String(pokemon.id).padStart(3, '0') }}</p>
+      <section class="informacion">
+        <p class="numero"># {{ String(pokemon.id).padStart(3, '0') }}</p>
 
-    <h2>Tipos del Pokémon</h2>
-    <div class="etiquetas">
-     <p v-for="tipo in tipos" class="etiqueta" :style="{ backgroundColor: colores[tipo] }">
-      {{ emojis[tipo] }} {{ tipo }}
-     </p>
-    </div>
+        <h2>Tipos del Pokémon</h2>
+        <div class="etiquetas">
+          <p v-for="tipo in tipos" class="etiqueta" :style="{ backgroundColor: colores[tipo] }">
+            {{ emojis[tipo] }} {{ tipo }}
+          </p>
+        </div>
 
-    <h2>Debilidades</h2>
-    <div class="etiquetas">
-     <p v-for="debilidad in debilidades" class="etiqueta" :style="{ backgroundColor: colores[debilidad] }">
-      {{ emojis[debilidad] }} {{ debilidad }}
-     </p>
-    </div>
-   </section>
+        <h2>Debilidades</h2>
+        <div class="etiquetas">
+          <p v-for="debilidad in debilidades" class="etiqueta" :style="{ backgroundColor: colores[debilidad] }">
+            {{ emojis[debilidad] }} {{ debilidad }}
+          </p>
+        </div>
+      </section>
 
-   <section class="estadisticas">
-    <h2>Estadísticas</h2>
-    <div v-for="stat in pokemon.stats" class="statistica">
-     <p>{{ stat.stat.name }}: {{ stat.base_stat }}/255</p>
-     <div class="barra">
-      <div class="relleno" :style="{ width: (stat.base_stat / 255 * 100) + '%', backgroundColor: colores[pokemon.types[0].type.name] }"></div>
-     </div>
-    </div>
-   </section>
-  </section>
- </main>
+      <section class="estadisticas">
+        <h2>Estadísticas</h2>
+        <div v-for="stat in pokemon.stats" class="statistica">
+          <p>{{ stat.stat.name }}: {{ stat.base_stat }}/255</p>
+          <div class="barra">
+            <div class="relleno" :style="{ width: (stat.base_stat / 255 * 100) + '%', backgroundColor: colores[pokemon.types[0].type.name] }"></div>
+          </div>
+        </div>
+      </section>
 
+      <!-- SLOTS DE BATALLA -->
+      <div class="slots-batalla">
+        <div class="slot" :class="{ lleno: combatienteA }">
+          <button v-if="!combatienteA" @click="asignarA">⚔️ Poner como Combatiente A</button>
+          <div v-else class="mini-ficha">
+            <img :src="combatienteA.sprite" :alt="combatienteA.name" />
+            <span>{{ combatienteA.name }}</span>
+            <button @click="limpiar('A')">✕</button>
+          </div>
+        </div>
+
+        <div class="slot" :class="{ lleno: combatienteB }">
+          <button v-if="!combatienteB" @click="asignarB">⚔️ Poner como Combatiente B</button>
+          <div v-else class="mini-ficha">
+            <img :src="combatienteB.sprite" :alt="combatienteB.name" />
+            <span>{{ combatienteB.name }}</span>
+            <button @click="limpiar('B')">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <button v-if="listosParaBatalla" class="btn-batalla" @click="iniciarBatalla">
+        🎮 Iniciar Batalla
+      </button>
+
+    </section>
+  </main>
 </template>
-
 <style>
 body{
     background-color: #f4f7fb;
