@@ -75,10 +75,10 @@ const pokemon = ref()
 const loading = ref(true)
 const tipos = ref([])
 const debilidades = ref([])
-
+const busqueda = ref('')
 const combatienteA = ref(null)
 const combatienteB = ref(null)
-const busqueda = ref('')
+
 
 //Carga centralizada (usar pokeapi.js)
 async function cargarPokemon(idOrName) {
@@ -98,9 +98,12 @@ async function cargarPokemon(idOrName) {
     const urlTipo = data.types[0].type.url
     const deb = await getdebilidades(urlTipo)  
     debilidades.value = deb.damage_relations.double_damage_from.map(t => t.name)
-
-    alert('Pokémon no encontrado')
-    await cargarPokemon()   // fallback aleatorio
+  } catch (e) {
+    console.error('Error:', e)
+    if (idOrName !== undefined) {
+      alert('Pokémon no encontrado')
+      await cargarPokemon() // fallback aleatorio
+    }
   } finally {
     loading.value = false
   }
@@ -136,10 +139,6 @@ function iniciarBatalla() {
   console.log('Combatiente B:', combatienteB.value)
   // router.push({ name: 'batalla', params: { a: combatienteA.value, b: combatienteB.value } })
 }
-
-
-
-
 </script>
 <template>
   <main v-if="loading" class="cargando">Cargando datos del Pokémon...</main>
@@ -418,4 +417,61 @@ h2{
         font-size: 45px;
     }
 }
+
+/* --- CSS nuevo para buscador y slots de batalla --- */
+.buscador {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.buscador input {
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  min-width: 220px;
+}
+.buscador button {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  background: #e33535;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+}
+.buscador button:hover { background: #bd2020; }
+.btn-aleatorio { background: #6c757d; }
+.btn-aleatorio:hover { background: #5a6268; }
+
+.slots-batalla {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.slot { width: 140px; text-align: center; }
+.mini-ficha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 4px 12px #00000015;
+}
+.mini-ficha img { width: 64px; height: 64px; }
+.mini-ficha span { text-transform: capitalize; font-weight: 600; }
+.mini-ficha button {
+  background: #e33535; color: white; border: none;
+  border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 12px;
+}
+.btn-batalla {
+  display: block; margin: 24px auto 0; padding: 12px 28px;
+  font-size: 18px; background: #2ecc71; color: white;
+  border: none; border-radius: 8px; cursor: pointer;
+}
+.btn-batalla:hover { background: #27ae60; }
 </style>
