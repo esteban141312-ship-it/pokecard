@@ -96,9 +96,9 @@ async function cargarPokemon(idOrName) {
     pokemon.value = data
     tipos.value = data.types.map(t => t.type.name)
     const urlTipo = data.types[0].type.url
-    const deb = await getdebilidades(urlTipo)   // tu módulo
+    const deb = await getdebilidades(urlTipo)  
     debilidades.value = deb.damage_relations.double_damage_from.map(t => t.name)
-  } catch (e) {
+
     alert('Pokémon no encontrado')
     await cargarPokemon()   // fallback aleatorio
   } finally {
@@ -199,7 +199,7 @@ function iniciarBatalla() {
       <!-- SLOTS DE BATALLA -->
       <div class="slots-batalla">
         <div class="slot" :class="{ lleno: combatienteA }">
-          <button v-if="!combatienteA" @click="asignarA">⚔️ Poner como Combatiente A</button>
+          <button v-if="!combatienteA" @click="asignarA"> Poner como Combatiente A</button>
           <div v-else class="mini-ficha">
             <img :src="combatienteA.sprite" :alt="combatienteA.name" />
             <span>{{ combatienteA.name }}</span>
@@ -208,7 +208,7 @@ function iniciarBatalla() {
         </div>
 
         <div class="slot" :class="{ lleno: combatienteB }">
-          <button v-if="!combatienteB" @click="asignarB">⚔️ Poner como Combatiente B</button>
+          <button v-if="!combatienteB" @click="asignarB">Poner como Combatiente B</button>
           <div v-else class="mini-ficha">
             <img :src="combatienteB.sprite" :alt="combatienteB.name" />
             <span>{{ combatienteB.name }}</span>
@@ -218,7 +218,7 @@ function iniciarBatalla() {
       </div>
 
       <button v-if="listosParaBatalla" class="btn-batalla" @click="iniciarBatalla">
-        🎮 Iniciar Batalla
+         Iniciar Batalla
       </button>
 
     </section>
